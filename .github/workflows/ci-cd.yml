@@ -1,0 +1,50 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Test TaskTracker API
+    runs-on: ubuntu-latest
+
+    steps:
+      # Завантаження репозиторію
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Встановлення Python
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Встановлення залежностей
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      # Запуск тестів
+      - name: Run tests
+        run: pytest -q
+
+  ansible-syntax:
+    name: Check Ansible syntax
+    runs-on: ubuntu-latest
+
+    steps:
+      # Завантаження репозиторію
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Встановлення Ansible
+      - name: Install Ansible
+        run: pip install ansible
+
+      # Перевірка синтаксису playbook
+      - name: Run syntax check
+        working-directory: ansible
+        run: ansible-playbook -i inventory.ini playbook.yml --syntax-check

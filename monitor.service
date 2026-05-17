@@ -1,0 +1,8 @@
+[Unit]
+Description=TaskTracker API Health Monitor
+After=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/tasktracker-api/monitor.sh
+User=tasktracker

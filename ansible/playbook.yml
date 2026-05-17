@@ -1,0 +1,178 @@
+---
+- name: Розгортання TaskTracker API
+  hosts: devservers
+  become: yes
+
+  vars:
+    app_user: tasktracker
+    app_home: /home/tasktracker
+    app_dir: /opt/tasktracker-api
+    app_repo: "https://github.com/YOUR_USERNAME/tasktracker-api.git"
+
+  tasks:
+    # Створення окремого системного користувача для застосунку
+    - name: Створити користувача TaskTracker API
+      user:
+        name: "{{ app_user }}"
+        shell: /bin/bash
+        create_home: yes
+        home: "{{ app_home }}"
+        state: present
+
+    # Встановлення пакетів, потрібних для Python, Git, Docker і моніторингу
+    - name: Встановити системні пакети
+      apt:
+        name:
+          - acl
+          - git
+          - curl
+          - logrotate
+          - python3
+          - python3-pip
+          - python3-venv
+          - docker.io
+          - docker-compose-v2
+        state: present
+        update_cache: yes
+
+    # Додавання користувача до групи docker
+    - name: Додати користувача до групи docker
+      user:
+        name: "{{ app_user }}"
+        groups: docker
+        append: yes
+
+    # Клонування репозиторію із застосунком
+    - name: Клонувати репозиторій TaskTracker API
+      git:
+        repo: "{{ app_repo }}"
+        dest: "{{ app_dir }}"
+        version: main
+        force: yes
+      become_user: "{{ app_user }}"
+
+    # Створення файла змінних середовища
+    - name: Створити .env файл
+      copy:
+        content: |
+          PORT=5000
+          POSTGRES_PASSWORD={{ db_password }}
+        dest: "{{ app_dir }}/.env"
+        owner: "{{ app_user }}"
+        group: "{{ app_user }}"
+        mode: "0600"
+      notify:
+        - Restart tasktracker
+
+    # Встановлення Python залежностей у virtualenv
+    - name: Встановити Python залежності
+      pip:
+        requirements: "{{ app_dir }}/requirements.txt"
+        virtualenv: "{{ app_dir }}/venv"
+        virtualenv_command: /usr/bin/python3 -m venv
+      become_user: "{{ app_user }}"
+
+    # Копіювання systemd сервісу для Flask API
+    - name: Скопіювати tasktracker.service
+      copy:
+        src: tasktracker.service
+        dest: /etc/systemd/system/tasktracker.service
+        owner: root
+        group: root
+        mode: "0644"
+      notify:
+        - Reload systemd
+        - Restart tasktracker
+
+    # Запуск Docker daemon
+    - name: Увімкнути Docker
+      systemd:
+        name: docker
+        enabled: yes
+        state: started
+
+    # Запуск PostgreSQL контейнера
+    - name: Запустити PostgreSQL через Docker Compose
+      command: docker compose up -d
+      args:
+        chdir: "{{ app_dir }}"
+
+    # Підготовка monitor.sh
+    - name: Налаштувати права на monitor.sh
+      file:
+        path: "{{ app_dir }}/monitor.sh"
+        state: file
+        owner: "{{ app_user }}"
+        group: "{{ app_user }}"
+        mode: "0755"
+
+    # Створення monitor.log
+    - name: Створити monitor.log
+      file:
+        path: "{{ app_dir }}/monitor.log"
+        state: touch
+        owner: "{{ app_user }}"
+        group: "{{ app_user }}"
+        mode: "0644"
+
+    # Копіювання monitor.service
+    - name: Скопіювати monitor.service
+      copy:
+        src: "{{ app_dir }}/monitor.service"
+        dest: /etc/systemd/system/monitor.service
+        remote_src: yes
+        owner: root
+        group: root
+        mode: "0644"
+      notify:
+        - Reload systemd
+
+    # Копіювання monitor.timer
+    - name: Скопіювати monitor.timer
+      copy:
+        src: "{{ app_dir }}/monitor.timer"
+        dest: /etc/systemd/system/monitor.timer
+        remote_src: yes
+        owner: root
+        group: root
+        mode: "0644"
+      notify:
+        - Reload systemd
+
+    # Копіювання logrotate конфігурації
+    - name: Скопіювати logrotate конфігурацію
+      copy:
+        src: "{{ app_dir }}/monitor-logrotate"
+        dest: /etc/logrotate.d/tasktracker-monitor
+        remote_src: yes
+        owner: root
+        group: root
+        mode: "0644"
+
+    # Увімкнення Flask сервісу
+    - name: Запустити tasktracker.service
+      systemd:
+        name: tasktracker
+        enabled: yes
+        state: started
+        daemon_reload: yes
+
+    # Увімкнення таймера моніторингу
+    - name: Запустити monitor.timer
+      systemd:
+        name: monitor.timer
+        enabled: yes
+        state: started
+        daemon_reload: yes
+
+  handlers:
+    # Перечитування systemd після зміни unit файлів
+    - name: Reload systemd
+      systemd:
+        daemon_reload: yes
+
+    # Перезапуск TaskTracker API
+    - name: Restart tasktracker
+      systemd:
+        name: tasktracker
+        state: restarted

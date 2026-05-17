@@ -1,0 +1,15 @@
+[Unit]
+Description=TaskTracker API Flask Service
+After=network.target
+
+[Service]
+Type=simple
+User=tasktracker
+WorkingDirectory=/opt/tasktracker-api
+EnvironmentFile=/opt/tasktracker-api/.env
+ExecStart=/opt/tasktracker-api/venv/bin/python app.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

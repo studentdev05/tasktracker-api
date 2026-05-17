@@ -1,0 +1,8 @@
+*.sh text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.service text eol=lf
+*.timer text eol=lf
+monitor-logrotate text eol=lf
+*.py text eol=lf
+*.txt text eol=lf
