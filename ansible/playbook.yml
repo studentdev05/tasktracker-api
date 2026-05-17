@@ -7,7 +7,7 @@
     app_user: tasktracker
     app_home: /home/tasktracker
     app_dir: /opt/tasktracker-api
-    app_repo: "https://github.com/YOUR_USERNAME/tasktracker-api.git"
+    app_repo: "https://github.com/studentdev05/tasktracker-api.git"
 
   tasks:
     # Створення окремого системного користувача для застосунку
@@ -41,6 +41,14 @@
         name: "{{ app_user }}"
         groups: docker
         append: yes
+
+    - name: Створити директорію додатку
+      file:
+        path: "{{ app_dir }}"
+        state: directory
+        owner: "{{ app_user }}"
+        group: "{{ app_user }}"
+        mode: "0755"
 
     # Клонування репозиторію із застосунком
     - name: Клонувати репозиторій TaskTracker API
